@@ -142,6 +142,34 @@ export const MCDCMNGeneration: React.FC<MCDCMNGenerationProps> = ({
     }
   };
 
+  const previewPDF = async () => {
+    if (!mcdCmn) return;
+
+    try {
+      // Validate form before PDF generation
+      const validation = PDFUtils.validateRequiredFields(mcdCmn);
+      if (!validation.isValid) {
+        alert(`Please complete the following fields:\n• ${validation.errors.join('\n• ')}`);
+        return;
+      }
+
+      // Generate PDF using the PDF generator
+      const pdfBlob = await PDFGenerator.generateMCDCMN(mcdCmn, {
+        format: 'letter',
+        orientation: 'portrait',
+        includeWatermark: false,
+        includeSummary: true
+      });
+
+      // Preview the PDF in new window
+      await PDFGenerator.previewPDF(pdfBlob);
+
+    } catch (error) {
+      console.error('PDF preview failed:', error);
+      alert('Failed to preview PDF. Please try again.');
+    }
+  };
+
   if (isGenerating) {
     return (
       <div className="bg-white rounded-xl shadow-lg p-8 text-center">
@@ -326,13 +354,23 @@ export const MCDCMNGeneration: React.FC<MCDCMNGenerationProps> = ({
 
       {/* Action Buttons */}
       <div className="flex justify-between items-center pt-6 border-t mt-6">
-        <button
-          onClick={generatePDF}
-          className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium flex items-center space-x-2"
-        >
-          <Download className="h-5 w-5" />
-          <span>Generate PDF</span>
-        </button>
+        <div className="flex space-x-3">
+          <button
+            onClick={previewPDF}
+            className="px-6 py-3 border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 font-medium flex items-center space-x-2"
+          >
+            <Eye className="h-5 w-5" />
+            <span>Preview PDF</span>
+          </button>
+          
+          <button
+            onClick={generatePDF}
+            className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium flex items-center space-x-2"
+          >
+            <Download className="h-5 w-5" />
+            <span>Download PDF</span>
+          </button>
+        </div>
 
         <button
           onClick={handleSubmit}

@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf';
 import { MCDCMNForm } from '../types';
 
 export interface PDFGenerationOptions {
@@ -12,53 +13,126 @@ export class PDFGenerator {
     mcdCmn: MCDCMNForm, 
     options: PDFGenerationOptions = { format: 'letter', orientation: 'portrait' }
   ): Promise<Blob> {
-    // In a real implementation, this would use libraries like:
-    // - jsPDF for client-side generation
-    // - Puppeteer for server-side generation with Chrome
-    // - PDFKit for Node.js
-    // - React-PDF for React-specific PDF generation
-    
     console.log('Generating PDF for MCD CMN:', mcdCmn);
     console.log('Options:', options);
     
-    // Mock PDF generation - replace with actual implementation
-    const pdfContent = this.generatePDFContent(mcdCmn);
-    
-    // Simulate async PDF generation
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Return a mock blob - in real implementation, return the actual PDF blob
-    const blob = new Blob([pdfContent], { type: 'application/pdf' });
-    return blob;
-  }
+    // Create new jsPDF instance
+    const doc = new jsPDF({
+      orientation: options.orientation,
+      unit: 'mm',
+      format: options.format === 'letter' ? [216, 279] : 'a4'
+    });
 
-  private static generatePDFContent(mcdCmn: MCDCMNForm): string {
-    // This is a mock - in real implementation, generate actual PDF content
-    return `
-      MEDICARE CERTIFICATE OF MEDICAL NECESSITY (CMN)
-      
-      SECTION A: PATIENT IDENTIFICATION
-      Patient Name: ${mcdCmn.patientIdentification.name}
-      Date of Birth: ${mcdCmn.patientIdentification.dob}
-      Medicare Number: ${mcdCmn.patientIdentification.medicare}
-      Address: ${mcdCmn.patientIdentification.address}
-      
-      SECTION B: DIAGNOSIS INFORMATION
-      Primary Diagnosis: ${mcdCmn.diagnosis.primary}
-      ICD Codes: ${mcdCmn.diagnosis.icdCodes.join(', ')}
-      Secondary Diagnoses: ${mcdCmn.diagnosis.secondary.join(', ')}
-      
-      SECTION C: EQUIPMENT INFORMATION
-      Description: ${mcdCmn.equipmentInformation.description}
-      HCPCS Code: ${mcdCmn.equipmentInformation.hcpcsCode}
-      Medical Necessity: ${mcdCmn.equipmentInformation.medicalNecessity}
-      
-      SECTION D: PHYSICIAN INFORMATION
-      Physician: ${mcdCmn.physicianInformation.name}
-      NPI: ${mcdCmn.physicianInformation.npi}
-      Date: ${mcdCmn.physicianInformation.date}
-      Signature: ${mcdCmn.physicianInformation.signature ? 'Yes' : 'Pending'}
-    `;
+    // Set up styling
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 20;
+    let yPosition = 25;
+
+    // Header
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('MEDICARE CERTIFICATE OF MEDICAL NECESSITY', pageWidth / 2, yPosition, { align: 'center' });
+    yPosition += 10;
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text('(MCD CMN Form)', pageWidth / 2, yPosition, { align: 'center' });
+    yPosition += 15;
+
+    // Section A: Patient Identification
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SECTION A: PATIENT IDENTIFICATION', margin, yPosition);
+    yPosition += 8;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Patient Name: ${mcdCmn.patientIdentification.name}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`Date of Birth: ${PDFUtils.formatDate(mcdCmn.patientIdentification.dob)}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`Medicare Number: ${PDFUtils.formatMedicareNumber(mcdCmn.patientIdentification.medicare)}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`Address: ${mcdCmn.patientIdentification.address}`, margin, yPosition);
+    yPosition += 12;
+
+    // Section B: Diagnosis Information
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SECTION B: DIAGNOSIS INFORMATION', margin, yPosition);
+    yPosition += 8;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Primary Diagnosis: ${mcdCmn.diagnosis.primary}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`ICD Codes: ${mcdCmn.diagnosis.icdCodes.join(', ')}`, margin, yPosition);
+    yPosition += 6;
+    
+    if (mcdCmn.diagnosis.secondary.length > 0) {
+      doc.text(`Secondary Diagnoses: ${mcdCmn.diagnosis.secondary.join(', ')}`, margin, yPosition);
+      yPosition += 6;
+    }
+    yPosition += 6;
+
+    // Section C: Equipment Information
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SECTION C: EQUIPMENT INFORMATION', margin, yPosition);
+    yPosition += 8;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Equipment Description: ${mcdCmn.equipmentInformation.description}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`HCPCS Code: ${mcdCmn.equipmentInformation.hcpcsCode}`, margin, yPosition);
+    yPosition += 8;
+    
+    // Medical Necessity (multiline text)
+    doc.text('Medical Necessity Statement:', margin, yPosition);
+    yPosition += 6;
+    const medicalNecessityLines = doc.splitTextToSize(mcdCmn.equipmentInformation.medicalNecessity, pageWidth - 2 * margin);
+    doc.text(medicalNecessityLines, margin + 5, yPosition);
+    yPosition += medicalNecessityLines.length * 5 + 8;
+
+    // Section D: Physician Information
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SECTION D: PHYSICIAN INFORMATION', margin, yPosition);
+    yPosition += 8;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Physician Name: ${mcdCmn.physicianInformation.name}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`NPI Number: ${mcdCmn.physicianInformation.npi}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`Date: ${PDFUtils.formatDate(mcdCmn.physicianInformation.date)}`, margin, yPosition);
+    yPosition += 6;
+    doc.text(`Signature Status: ${mcdCmn.physicianInformation.signature ? 'Signed' : 'Pending Signature'}`, margin, yPosition);
+    yPosition += 10;
+
+    // Signature line
+    if (mcdCmn.physicianInformation.signature) {
+      doc.line(margin, yPosition, margin + 80, yPosition);
+      yPosition += 5;
+      doc.setFontSize(8);
+      doc.text('Physician Signature', margin, yPosition);
+    }
+
+    // Footer
+    yPosition = doc.internal.pageSize.getHeight() - 20;
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'italic');
+    doc.text('This document was generated electronically and is valid without a signature unless otherwise noted.', pageWidth / 2, yPosition, { align: 'center' });
+    
+    // Generate timestamp
+    const timestamp = new Date().toLocaleString();
+    doc.text(`Generated: ${timestamp}`, pageWidth / 2, yPosition + 5, { align: 'center' });
+
+    // Convert to blob
+    const pdfBlob = doc.output('blob');
+    return pdfBlob;
   }
 
   static async downloadPDF(blob: Blob, filename: string = 'mcd-cmn.pdf'): Promise<void> {
@@ -78,69 +152,6 @@ export class PDFGenerator {
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank');
   }
-
-  // Real implementation examples:
-
-  /*
-  // Example using jsPDF:
-  static generateWithJsPDF(mcdCmn: MCDCMNForm): Blob {
-    const { jsPDF } = require('jspdf');
-    const doc = new jsPDF();
-    
-    doc.setFontSize(16);
-    doc.text('MEDICARE CERTIFICATE OF MEDICAL NECESSITY', 20, 20);
-    
-    doc.setFontSize(12);
-    doc.text(`Patient: ${mcdCmn.patientIdentification.name}`, 20, 40);
-    doc.text(`DOB: ${mcdCmn.patientIdentification.dob}`, 20, 50);
-    // ... add more content
-    
-    return doc.output('blob');
-  }
-
-  // Example using React-PDF:
-  import { pdf, Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
-
-  static async generateWithReactPDF(mcdCmn: MCDCMNForm): Promise<Blob> {
-    const MyDocument = () => (
-      <Document>
-        <Page size="A4" style={styles.page}>
-          <View style={styles.section}>
-            <Text style={styles.title}>MEDICARE CERTIFICATE OF MEDICAL NECESSITY</Text>
-            <Text>Patient: {mcdCmn.patientIdentification.name}</Text>
-            <Text>DOB: {mcdCmn.patientIdentification.dob}</Text>
-          </View>
-        </Page>
-      </Document>
-    );
-
-    const blob = await pdf(<MyDocument />).toBlob();
-    return blob;
-  }
-
-  // Example using Puppeteer (server-side):
-  static async generateWithPuppeteer(mcdCmn: MCDCMNForm): Promise<Buffer> {
-    const puppeteer = require('puppeteer');
-    const browser = await puppeteer.launch();
-    const page = await browser.newPage();
-    
-    const html = `
-      <html>
-        <body>
-          <h1>MEDICARE CERTIFICATE OF MEDICAL NECESSITY</h1>
-          <p>Patient: ${mcdCmn.patientIdentification.name}</p>
-          <p>DOB: ${mcdCmn.patientIdentification.dob}</p>
-        </body>
-      </html>
-    `;
-    
-    await page.setContent(html);
-    const pdf = await page.pdf({ format: 'A4' });
-    await browser.close();
-    
-    return pdf;
-  }
-  */
 }
 
 // Utility functions for PDF formatting
